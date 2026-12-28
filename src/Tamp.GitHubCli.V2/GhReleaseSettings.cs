@@ -33,7 +33,11 @@ public sealed class GhReleaseCreateSettings : GhCommonSettings
     /// <summary>Mark as prerelease. Maps to <c>--prerelease</c>.</summary>
     public bool Prerelease { get; set; }
 
-    /// <summary>Mark this release as "Latest" (true / false override). Maps to <c>--latest</c>.</summary>
+    /// <summary>
+    /// Whether to mark this release as "Latest". <see langword="true"/> maps to <c>--latest</c>,
+    /// <see langword="false"/> to <c>--latest=false</c>. When <see langword="null"/> (the default) no
+    /// flag is passed and GitHub decides from the release's date and version.
+    /// </summary>
     public bool? Latest { get; set; }
 
     /// <summary>Target branch or commit SHA. Maps to <c>--target</c>.</summary>
@@ -81,7 +85,9 @@ public sealed class GhReleaseCreateSettings : GhCommonSettings
         if (!string.IsNullOrEmpty(NotesStartTag)) { yield return "--notes-start-tag"; yield return NotesStartTag!; }
         if (Draft) yield return "--draft";
         if (Prerelease) yield return "--prerelease";
-        if (Latest is { } l) { yield return "--latest"; yield return l ? "true" : "false"; }
+        // One token: gh takes a value for --latest only after "=". A separate "false" would be read as
+        // an asset file, and the release would be marked Latest (#18).
+        if (Latest is { } l) yield return l ? "--latest" : "--latest=false";
         if (!string.IsNullOrEmpty(Target)) { yield return "--target"; yield return Target!; }
         if (!string.IsNullOrEmpty(DiscussionCategory)) { yield return "--discussion-category"; yield return DiscussionCategory!; }
         if (VerifyTag) yield return "--verify-tag";

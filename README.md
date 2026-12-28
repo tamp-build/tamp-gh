@@ -4,7 +4,7 @@ GitHub CLI (`gh`) wrapper for [Tamp](https://github.com/tamp-build/tamp).
 
 | Package | gh CLI | Status |
 |---|---|---|
-| [`Tamp.GitHubCli.V2`](src/Tamp.GitHubCli.V2) | 2.x | live (0.1.0) |
+| [`Tamp.GitHubCli.V2`](src/Tamp.GitHubCli.V2) | 2.x | live (0.2.1) |
 
 Sub-facades by resource:
 
@@ -35,7 +35,7 @@ their own release cadence live outside main.
 In your build script's `Directory.Packages.props`:
 
 ```xml
-<PackageVersion Include="Tamp.GitHubCli.V2" Version="0.1.0" />
+<PackageVersion Include="Tamp.GitHubCli.V2" Version="0.2.1" />
 ```
 
 In `build/Build.csproj`:
