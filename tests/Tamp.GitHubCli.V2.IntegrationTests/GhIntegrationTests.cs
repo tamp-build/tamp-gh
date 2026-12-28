@@ -36,10 +36,11 @@ public sealed class GhIntegrationTests
     private CaptureResult Run(CommandPlan plan)
     {
         _output.WriteLine($"$ {plan.Executable} {string.Join(' ', plan.Arguments)}");
+        var started = System.Diagnostics.Stopwatch.StartNew();
         var result = ProcessRunner.Capture(plan);
         foreach (var line in result.Lines)
             _output.WriteLine($"  [{line.Type}] {line.Text}");
-        _output.WriteLine($"  → exit {result.ExitCode}");
+        _output.WriteLine($"  → exit {result.ExitCode} after {started.Elapsed}");
         return result;
     }
 
@@ -96,6 +97,42 @@ public sealed class GhIntegrationTests
             combined.Contains("gh auth", StringComparison.OrdinalIgnoreCase) ||
             combined.Contains("HTTP 404", StringComparison.OrdinalIgnoreCase),
             $"Expected gh to reach API and surface a repo / auth error. Got: {combined}");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void GhRelease_Create_Latest_Is_Not_Read_As_An_Asset_File(bool latest)
+    {
+        // Nothing can be written: the host is under .invalid, which never resolves, and the token and
+        // the configuration are made up. gh looks for the asset files before its first request, so a
+        // stray "true" or "false" fails with "no matches found for `false`", and a correct command
+        // line gets as far as connecting (#18).
+        const string host = "tamp-gh-test.invalid";
+        var emptyDirectory = Directory.CreateTempSubdirectory("tamp-gh-");
+        try
+        {
+            var plan = GhRelease.Create(ResolveTool(), s => s
+                .SetTag("v1.2.3-rc1")
+                .SetNotes("Test")
+                .SetPrerelease()
+                .SetLatest(latest)
+                .SetRepo($"{host}/acme/widget")
+                .SetToken(new Secret("Made-up token", "made-up-token"))
+                .SetEnvironmentVariable("GH_ENTERPRISE_TOKEN", "made-up-token")
+                .SetEnvironmentVariable("GH_HOST", host)
+                .SetEnvironmentVariable("GH_CONFIG_DIR", emptyDirectory.FullName)
+                .SetWorkingDirectory(emptyDirectory.FullName));
+            var result = Run(plan);
+            var combined = result.StdoutText + "\n" + result.StderrText;
+            Assert.NotEqual(0, result.ExitCode);
+            Assert.DoesNotContain("no matches found", combined);
+            Assert.Contains($"error connecting to {host}", combined);
+        }
+        finally
+        {
+            emptyDirectory.Delete(recursive: true);
+        }
     }
 
     [Fact]

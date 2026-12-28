@@ -149,18 +149,67 @@ public sealed class GhTests
             .SetDraft()
             .SetPrerelease()
             .SetLatest(true)).Arguments;
-        Assert.Contains("--draft", args);
-        Assert.Contains("--prerelease", args);
-        Assert.Equal("true", args[IndexOf(args, "--latest") + 1]);
+        Assert.Equal(["release", "create", "v1", "--draft", "--prerelease", "--latest"], args);
     }
 
     [Fact]
     public void ReleaseCreate_Latest_False_Emits_False()
     {
         // Explicitly opting-out of "latest" is meaningful for prerelease
-        // ladders.
+        // ladders. It has to be one token: gh reads a separate "false" as
+        // an asset file and marks the release Latest (#18).
         var args = GhRelease.Create(FakeTool(), s => s.SetTag("v1").SetLatest(false)).Arguments;
-        Assert.Equal("false", args[IndexOf(args, "--latest") + 1]);
+        Assert.Equal(["release", "create", "v1", "--latest=false"], args);
+    }
+
+    [Fact]
+    public void ReleaseCreate_Latest_Unset_Emits_No_Flag()
+    {
+        var args = GhRelease.Create(FakeTool(), s => s.SetTag("v1")).Arguments;
+        Assert.Equal(["release", "create", "v1"], args);
+    }
+
+    [Theory]
+    [InlineData(true, "--latest")]
+    [InlineData(false, "--latest=false")]
+    public void ReleaseCreate_Every_Option_Emits_The_Exact_Argument_List(bool latest, string latestToken)
+    {
+        var args = GhRelease.Create(FakeTool(), s => s
+            .SetTag("v1")
+            .AddFile("a.nupkg")
+            .SetTitle("Release v1")
+            .SetNotes("Inline notes.")
+            .SetNotesFile("RELEASE.md")
+            .SetGenerateNotes()
+            .SetNotesFromTag()
+            .SetNotesStartTag("v0")
+            .SetDraft()
+            .SetPrerelease()
+            .SetLatest(latest)
+            .SetTarget("main")
+            .SetDiscussionCategory("Announcements")
+            .SetVerifyTag()
+            .SetFailOnNoCommits()
+            .SetRepo("acme/widget")).Arguments;
+        Assert.Equal(
+            [
+                "release", "create", "v1", "a.nupkg",
+                "--title", "Release v1",
+                "--notes", "Inline notes.",
+                "--notes-file", "RELEASE.md",
+                "--generate-notes",
+                "--notes-from-tag",
+                "--notes-start-tag", "v0",
+                "--draft",
+                "--prerelease",
+                latestToken,
+                "--target", "main",
+                "--discussion-category", "Announcements",
+                "--verify-tag",
+                "--fail-on-no-commits",
+                "--repo", "acme/widget",
+            ],
+            args);
     }
 
     [Fact]
